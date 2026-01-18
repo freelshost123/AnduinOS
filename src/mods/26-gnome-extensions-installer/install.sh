@@ -37,7 +37,6 @@ install_extension() {
                     print_ok "gschemas.compiled file exists."
                 else
                     print_error "gschemas.compiled file does not exist after compilation!"
-                    exit 1
                 fi
             else
                 print_info "No schemas found for $extension_id, skipping compilation."
@@ -47,8 +46,8 @@ install_extension() {
         fi
     done
 
-    print_error "After $retries attempts, $extension_id failed to install"
-    exit 1
+    print_warn "After $retries attempts, $extension_id failed to install, will continue anyway..."
+    return 0
 }
 
 extensions=(

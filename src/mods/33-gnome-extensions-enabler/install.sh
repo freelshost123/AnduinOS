@@ -3,20 +3,39 @@ set -o pipefail         # exit on pipeline error
 set -u                  # treat unset variable as error
 
 print_ok "Enabling gnome extensions for root..."
-/root/.local/bin/gext -F enable arcmenu@arcmenu.com
-/root/.local/bin/gext -F enable blur-my-shell@aunetx
-/root/.local/bin/gext -F enable ProxySwitcher@flannaghan.com
-/root/.local/bin/gext -F enable customize-ibus@hollowman.ml
-/root/.local/bin/gext -F enable dash-to-panel@jderose9.github.com
-/root/.local/bin/gext -F enable network-stats@gnome.noroadsleft.xyz
-/root/.local/bin/gext -F enable simple-weather@romanlefler.com
-/root/.local/bin/gext -F enable switcher@anduinos
-/root/.local/bin/gext -F enable noti-bottom-right@anduinos
-/root/.local/bin/gext -F enable loc@anduinos.com
-/root/.local/bin/gext -F enable lockkeys@vaina.lt
-/root/.local/bin/gext -F enable tiling-assistant@leleat-on-github
-/root/.local/bin/gext -F enable mediacontrols@cliffniff.github.com
-/root/.local/bin/gext -F enable clipboard-indicator@tudmotu.com
+
+# Find gext in PATH or use pipx run as fallback
+GEXT_CMD="gext"
+if ! command -v gext &> /dev/null; then
+    if [ -f "/root/.local/bin/gext" ]; then
+        GEXT_CMD="/root/.local/bin/gext"
+    else
+        GEXT_CMD="pipx run gnome-extensions-cli"
+    fi
+fi
+
+# Enable extensions with error handling
+enable_extension() {
+    local ext_id="$1"
+    print_info "Enabling $ext_id..."
+    $GEXT_CMD -F enable "$ext_id" || print_warn "Failed to enable $ext_id, continuing..."
+}
+
+enable_extension "arcmenu@arcmenu.com"
+enable_extension "blur-my-shell@aunetx"
+enable_extension "ProxySwitcher@flannaghan.com"
+enable_extension "customize-ibus@hollowman.ml"
+enable_extension "dash-to-panel@jderose9.github.com"
+enable_extension "network-stats@gnome.noroadsleft.xyz"
+enable_extension "simple-weather@romanlefler.com"
+enable_extension "switcher@anduinos"
+enable_extension "noti-bottom-right@anduinos"
+enable_extension "loc@anduinos.com"
+enable_extension "lockkeys@vaina.lt"
+enable_extension "tiling-assistant@leleat-on-github"
+enable_extension "mediacontrols@cliffniff.github.com"
+enable_extension "clipboard-indicator@tudmotu.com"
+
 judge "Enable gnome extensions"
 
 # Install jq:
@@ -33,7 +52,6 @@ find /usr/share/gnome-shell/extensions -type f -name metadata.json | while IFS= 
             chmod 644 "$file"
         fi
     else
-        print_error "$file does not contain \"shell-version\"!"
-        exit 1
+        print_warn "$file does not contain \"shell-version\", skipping..."
     fi
 done

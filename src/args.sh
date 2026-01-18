@@ -17,6 +17,10 @@ export DEBIAN_FRONTEND=noninteractive
 export SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 export HOME=/root
 
+# Build directory - use /tmp to avoid noexec/nodev mount issues
+# Can be set to any directory with execute permissions
+export BUILD_DIR="/tmp/anduinos-build"
+
 # Set if build in an interactive way.
 # Can be: "-y" or ""
 export INTERACTIVE="-y"
@@ -26,9 +30,9 @@ export INTERACTIVE="-y"
 #==========================
 
 # Set the language environment. Can be: en_US, en_GB, zh_CN, zh_TW, zh_HK, ja_JP, ko_KR, vi_VN, th_TH, de_DE, fr_FR, es_ES, ru_RU, it_IT, pt_BR, pt_PT, ar_SA, nl_NL, sv_SE, pl_PL, tr_TR, ro_RO
-export LANG_MODE="en_US"
+export LANG_MODE="pt_BR"
 # Set the language pack code. Can be: zh, en, ja, ko, vi, th, de, fr, es, ru, it, pt, pt, ar, nl, sv, pl, tr, ro
-export LANG_PACK_CODE="en"
+export LANG_PACK_CODE="pt"
 
 export LC_ALL=$LANG_MODE.UTF-8
 export LC_CTYPE=$LANG_MODE.UTF-8
@@ -73,7 +77,7 @@ export TARGET_UBUNTU_VERSION="resolute"
 # The default is the Aiursoft mirror.
 # You can change it to any other mirror that you prefer.
 # See https://docs.anduinos.com/Install/Select-Best-Apt-Source.html
-export BUILD_UBUNTU_MIRROR="http://mirror.aiursoft.com/ubuntu/"
+export BUILD_UBUNTU_MIRROR="http://br.archive.ubuntu.com/ubuntu/"
 
 # This is the name of the target OS.
 # Must be lowercase without special characters and spaces
@@ -115,14 +119,14 @@ export TARGET_PACKAGE_REMOVE="
 export STORE_PROVIDER="flatpak"
 
 # The mirror URL for flathub. Can be: "https://mirror.sjtu.edu.cn/flathub"
-export FLATHUB_MIRROR=""
+export FLATHUB_MIRROR="https://flathub.org"
 if [[ "$FLATHUB_MIRROR" != "" && "$STORE_PROVIDER" != "flatpak" ]]; then
     echo "Error: FLATHUB_MIRROR is set, but STORE_PROVIDER is not set to flatpak"
     exit 1
 fi
 
 # The gpg file for the flathub mirror. Can be: "https://mirror.sjtu.edu.cn/flathub/flathub.gpg"
-export FLATHUB_GPG=""
+export FLATHUB_GPG="https://dl.flathub.org/repo/flathub.gpg"
 if [[ "$FLATHUB_GPG" != "" && "$FLATHUB_MIRROR" == "" ]]; then
     echo "Error: FLATHUB_GPG is set, but FLATHUB_MIRROR is not set"
     exit 1
@@ -200,7 +204,7 @@ fi
 # * [('xkb', 'us'), ('ibus', 'rime')]
 # * [('xkb', 'us'), ('ibus', 'chewing')]
 # * [('xkb', 'us'), ('xkb', 'fr')]
-export CONFIG_INPUT_METHOD="[('xkb', 'us')]"
+export CONFIG_INPUT_METHOD="[('xkb', 'br')]"
 
 #============================
 # Software properties configuration
@@ -215,7 +219,7 @@ export INSTALL_MODIFIED_SOFTWARE_PROPERTIES_GTK="true"
 
 # The timezone for the new OS being built (In chroot environment)
 # To view available options, run: `ls /usr/share/zoneinfo/`
-export TIMEZONE="America/Los_Angeles"
+export TIMEZONE="America/Sao_Paulo"
 
 #============================
 # Weather plugin configuration
@@ -230,7 +234,7 @@ export CONFIG_WEATHER_LOCATION="['{\"name\":\"San Francisco, California, United 
 
 # This is the default apt server in the live system.
 # It can be any Ubuntu mirror that you prefer.
-export LIVE_UBUNTU_MIRROR="http://archive.ubuntu.com/ubuntu/"
+export LIVE_UBUNTU_MIRROR="http://br.archive.ubuntu.com/ubuntu/"
 
 #============================
 # System apps configuration
@@ -238,16 +242,10 @@ export LIVE_UBUNTU_MIRROR="http://archive.ubuntu.com/ubuntu/"
 # The default apps to be installed.
 # All those apps are optional. You can remove any of them if you don't need them.
 export DEFAULT_APPS="
-    gnome-chess \
-    gnome-clocks \
-    gnome-weather \
-    gnome-calendar \
     gnome-text-editor \
     seahorse \
     papers \
     shotwell \
-    remmina remmina-plugin-rdp \
-    rhythmbox rhythmbox-plugins \
     showtime \
     transmission-gtk transmission-common \
     ffmpegthumbnailer \
@@ -259,12 +257,8 @@ export DEFAULT_APPS="
     qalculate-gtk \
     yelp \
     gnome-shell-extension-prefs \
-    gnome-user-docs \
     gnome-disk-utility \
-    gnome-logs \
     gnome-system-monitor \
-    gnome-sound-recorder \
-    gnome-characters \
     gnome-bluetooth \
     gnome-power-manager \
     gnome-snapshot \
@@ -278,13 +272,8 @@ export DEFAULT_APPS="
 # All those tools are optional. You can remove any of them if you don't need them.
 export DEFAULT_CLI_TOOLS="
     curl \
-    vim \
     nano \
     git \
-    build-essential \
-    make \
-    gcc \
-    g++ \
     dpkg-dev \
     net-tools \
     htop \
@@ -292,11 +281,7 @@ export DEFAULT_CLI_TOOLS="
     iputils-ping \
     iputils-tracepath \
     dnsutils \
-    smartmontools \
     traceroute \
-    whois \
-    nmap \
-    fastfetch
     "
 
 # The default Flatpak tools to be installed.

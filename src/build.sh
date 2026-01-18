@@ -19,15 +19,15 @@ function bind_signal() {
 function clean() {
     # This clean function is used to clean up the places where current build may touch and create
     print_ok "Cleaning up..."
-    sudo umount new_building_os/sys || sudo umount -lf new_building_os/sys || true
-    sudo umount new_building_os/proc || sudo umount -lf new_building_os/proc || true
-    sudo umount new_building_os/dev || sudo umount -lf new_building_os/dev || true
-    sudo umount new_building_os/run || sudo umount -lf new_building_os/run || true
-    sudo rm -rf new_building_os || true
+    sudo umount $BUILD_DIR/new_building_os/sys || sudo umount -lf $BUILD_DIR/new_building_os/sys || true
+    sudo umount $BUILD_DIR/new_building_os/proc || sudo umount -lf $BUILD_DIR/new_building_os/proc || true
+    sudo umount $BUILD_DIR/new_building_os/dev || sudo umount -lf $BUILD_DIR/new_building_os/dev || true
+    sudo umount $BUILD_DIR/new_building_os/run || sudo umount -lf $BUILD_DIR/new_building_os/run || true
+    sudo rm -rf $BUILD_DIR/new_building_os || true
     judge "Clean up rootfs"
-    sudo rm -rf image || true
+    sudo rm -rf $BUILD_DIR/image || true
     judge "Clean up image"
-    sudo rm -f $TARGET_NAME.iso || true
+    sudo rm -f $BUILD_DIR/$TARGET_NAME.iso || true
     judge "Clean up iso"
 }
 
@@ -47,9 +47,10 @@ function setup_host() {
         --no-install-recommends
     judge "Install required tools"
 
-    print_ok "Creating new_building_os directory..."
-    sudo mkdir -p new_building_os
-    judge "Create new_building_os directory"
+    print_ok "Creating build directory at $BUILD_DIR..."
+    sudo mkdir -p $BUILD_DIR/new_building_os
+    sudo chown $USER:$USER $BUILD_DIR
+    judge "Create build directory"
 
     print_ok "Setting up mods executable..."
     find . -type f -name "*.sh" -exec chmod +x {} \;
@@ -58,7 +59,7 @@ function setup_host() {
 
 function download_base_system() {
     print_ok "Calling debootstrap to download base debian system..."
-    sudo debootstrap  --arch=amd64 --variant=minbase --include=git $TARGET_UBUNTU_VERSION new_building_os $BUILD_UBUNTU_MIRROR
+    sudo debootstrap --arch=amd64 --variant=minbase --include=git $TARGET_UBUNTU_VERSION $BUILD_DIR/new_building_os $BUILD_UBUNTU_MIRROR
     judge "Download base system"
 }
 
@@ -68,20 +69,20 @@ function mount_folers() {
     judge "Reload systemd daemon"
 
     print_ok "Mounting /dev /run from host to new_building_os..."
-    sudo mount --bind /dev new_building_os/dev
-    sudo mount --bind /run new_building_os/run
+    sudo mount --bind /dev $BUILD_DIR/new_building_os/dev
+    sudo mount --bind /run $BUILD_DIR/new_building_os/run
     judge "Mount /dev /run"
 
     print_ok "Mounting /proc /sys /dev/pts within chroot..."
-    sudo chroot new_building_os mount none -t proc /proc
-    sudo chroot new_building_os mount none -t sysfs /sys
-    sudo chroot new_building_os mount none -t devpts /dev/pts
+    sudo chroot $BUILD_DIR/new_building_os mount none -t proc /proc
+    sudo chroot $BUILD_DIR/new_building_os mount none -t sysfs /sys
+    sudo chroot $BUILD_DIR/new_building_os mount none -t devpts /dev/pts
     judge "Mount /proc /sys /dev/pts"
 
     print_ok "Copying mods to new_building_os/root..."
-    sudo cp -r $SCRIPT_DIR/mods new_building_os/root/mods
-    sudo cp ./args.sh   new_building_os/root/mods/args.sh
-    sudo cp ./shared.sh new_building_os/root/mods/shared.sh
+    sudo cp -r $SCRIPT_DIR/mods $BUILD_DIR/new_building_os/root/mods
+    sudo cp ./args.sh   $BUILD_DIR/new_building_os/root/mods/args.sh
+    sudo cp ./shared.sh $BUILD_DIR/new_building_os/root/mods/shared.sh
 }
 
 function run_chroot() {
@@ -89,7 +90,7 @@ function run_chroot() {
     print_warn "============================================"
     print_warn "   The following will run in chroot ENV!"
     print_warn "============================================"
-    sudo chroot new_building_os /usr/bin/env DEBIAN_FRONTEND=${DEBIAN_FRONTEND:-readline} /root/mods/install_all_mods.sh -
+    sudo chroot $BUILD_DIR/new_building_os /usr/bin/env DEBIAN_FRONTEND=${DEBIAN_FRONTEND:-readline} /root/mods/install_all_mods.sh -
     print_warn "============================================"
     print_warn "   chroot ENV execution completed!"
     print_warn "============================================"
@@ -101,18 +102,21 @@ function run_chroot() {
 
 function umount_folers() {
     print_ok "Cleaning mods from new_building_os/root..."
-    sudo rm -rf new_building_os/root/mods
+    sudo rm -rf $BUILD_DIR/new_building_os/root/mods
     judge "Clean up new_building_os /root/mods"
 
     print_ok "Unmounting /proc /sys /dev/pts within chroot..."
-    sudo chroot new_building_os umount /dev/pts || sudo chroot new_building_os umount -lf /dev/pts
-    sudo chroot new_building_os umount /sys || sudo chroot new_building_os umount -lf /sys
-    sudo chroot new_building_os umount /proc || sudo chroot new_building_os umount -lf /proc
+    sudo chroot $BUILD_DIR/new_building_os umount /dev/pts || sudo chroot $BUILD_DIR/new_building_os umount -lf /dev/pts || true
+    sudo chroot $BUILD_DIR/new_building_os umount /sys || sudo chroot $BUILD_DIR/new_building_os umount -lf /sys || true
+    sudo chroot $BUILD_DIR/new_building_os umount /proc || sudo chroot $BUILD_DIR/new_building_os umount -lf /proc || true
     judge "Unmount /proc /sys /dev/pts"
 
-    print_ok "Unmounting /dev /run outside of chroot..."
-    sudo umount new_building_os/dev || sudo umount -lf new_building_os/dev
-    sudo umount new_building_os/run || sudo umount -lf new_building_os/run
+    print_ok "Unmounting /dev /run outside of chroot with retry..."
+    # Kill any processes that might be using the mount
+    sudo fuser -k $BUILD_DIR/new_building_os/dev || true
+    sleep 1
+    sudo umount $BUILD_DIR/new_building_os/dev || sudo umount -lf $BUILD_DIR/new_building_os/dev || true
+    sudo umount $BUILD_DIR/new_building_os/run || sudo umount -lf $BUILD_DIR/new_building_os/run || true
     judge "Unmount /dev /run /proc /sys"
 }
 
@@ -120,29 +124,39 @@ function build_iso() {
     print_ok "Building ISO image..."
 
     print_ok "Creating image directory..."
-    sudo rm -rf image
-    mkdir -p image/{casper,isolinux,.disk}
+    sudo rm -rf $BUILD_DIR/image
+    mkdir -p $BUILD_DIR/image/{casper,isolinux,.disk}
     judge "Create image directory"
 
-    # copy kernel files
+    # copy kernel files - find the latest kernel version
     print_ok "Copying kernel files as /casper/vmlinuz and /casper/initrd..."
-    sudo cp new_building_os/boot/vmlinuz-**-**-generic image/casper/vmlinuz
-    sudo cp new_building_os/boot/initrd.img-**-**-generic image/casper/initrd
+    # Find and copy the latest vmlinuz and initrd files
+    VMLINUZ=$(sudo find $BUILD_DIR/new_building_os/boot -name "vmlinuz-*" -type f | sort -V | tail -1)
+    INITRD=$(sudo find $BUILD_DIR/new_building_os/boot -name "initrd.img-*" -type f | sort -V | tail -1)
+    
+    if [ -z "$VMLINUZ" ] || [ -z "$INITRD" ]; then
+        print_error "Kernel files not found in $BUILD_DIR/new_building_os/boot/"
+        sudo ls -la $BUILD_DIR/new_building_os/boot/ || true
+        exit 1
+    fi
+    
+    sudo cp "$VMLINUZ" $BUILD_DIR/image/casper/vmlinuz
+    sudo cp "$INITRD" $BUILD_DIR/image/casper/initrd
     judge "Copy kernel files"
 
     print_ok "Copying repair.sh to /REPAIR.sh in the image..."
-    sudo cp $SCRIPT_DIR/repair.sh image/REPAIR.sh
+    sudo cp $SCRIPT_DIR/repair.sh $BUILD_DIR/image/REPAIR.sh
     judge "Copy repair.sh to image"
     
     print_ok "Generating grub.cfg..."
-    touch image/$TARGET_NAME
-    cp $SCRIPT_DIR/args.sh image/$TARGET_NAME
+    touch $BUILD_DIR/image/$TARGET_NAME
+    cp $SCRIPT_DIR/args.sh $BUILD_DIR/image/$TARGET_NAME
     judge "Copy build args to disk"
 
     # Configurations are setup in new_building_os/usr/share/initramfs-tools/scripts/casper-bottom/25configure_init
     TRY_TEXT="Try and Install $TARGET_BUSINESS_NAME"
     TOGO_TEXT="$TARGET_BUSINESS_NAME To Go (Persistent on USB)"
-    cat << EOF > image/isolinux/grub.cfg
+    cat << EOF > $BUILD_DIR/image/isolinux/grub.cfg
 
 search --set=root --file /$TARGET_NAME
 
@@ -190,18 +204,18 @@ EOF
 
     # generate manifest
     print_ok "Generating manifes for filesystem..."
-    sudo chroot new_building_os dpkg-query -W --showformat='${Package} ${Version}\n' | sudo tee image/casper/filesystem.manifest >/dev/null 2>&1
+    sudo chroot $BUILD_DIR/new_building_os dpkg-query -W --showformat='${Package} ${Version}\n' | sudo tee $BUILD_DIR/image/casper/filesystem.manifest >/dev/null 2>&1
     judge "Generate manifest for filesystem"
 
     print_ok "Generating manifest for filesystem-desktop..."
-    sudo cp -v image/casper/filesystem.manifest image/casper/filesystem.manifest-desktop
+    sudo cp -v $BUILD_DIR/image/casper/filesystem.manifest $BUILD_DIR/image/casper/filesystem.manifest-desktop
     for pkg in $TARGET_PACKAGE_REMOVE; do
-        sudo sed -i "/$pkg/d" image/casper/filesystem.manifest-desktop
+        sudo sed -i "/$pkg/d" $BUILD_DIR/image/casper/filesystem.manifest-desktop
     done
     judge "Generate manifest for filesystem-desktop"
 
     print_ok "Compressing rootfs as squashfs on /casper/filesystem.squashfs..."
-    sudo mksquashfs new_building_os image/casper/filesystem.squashfs \
+    sudo mksquashfs $BUILD_DIR/new_building_os $BUILD_DIR/image/casper/filesystem.squashfs \
         -noappend -no-duplicates -no-recovery \
         -wildcards -b 1M \
         -comp zstd -Xcompression-level 19 \
@@ -214,7 +228,7 @@ EOF
     judge "Compress rootfs"
 
     print_ok "Verifying the integrity of filesystem.squashfs..."
-    if sudo unsquashfs -s image/casper/filesystem.squashfs; then
+    if sudo unsquashfs -s $BUILD_DIR/image/casper/filesystem.squashfs; then
         print_ok "Verification successful. The file appears to be valid."
     else
         print_err "Verification FAILED! The squashfs file is likely corrupt."
@@ -222,11 +236,11 @@ EOF
     fi
     
     print_ok "Generating filesystem.size on /casper/filesystem.size..."
-    printf $(sudo du -sx --block-size=1 new_building_os | cut -f1) > image/casper/filesystem.size
+    printf $(sudo du -sx --block-size=1 $BUILD_DIR/new_building_os | cut -f1) > $BUILD_DIR/image/casper/filesystem.size
     judge "Generate filesystem.size"
 
     print_ok "Generating README.diskdefines..."
-    cat << EOF > image/README.diskdefines
+    cat << EOF > $BUILD_DIR/image/README.diskdefines
 #define DISKNAME  Try $TARGET_BUSINESS_NAME
 #define TYPE  binary
 #define TYPEbinary  1
@@ -240,7 +254,7 @@ EOF
     judge "Generate README.diskdefines"
 
     DATE=`TZ="UTC" date +"%y%m%d%H%M"`
-    cat << EOF > image/README.md
+    cat << EOF > $BUILD_DIR/image/README.md
 # $TARGET_BUSINESS_NAME $TARGET_BUILD_VERSION
 
 $TARGET_BUSINESS_NAME is a custom Ubuntu-based Linux distribution that offers a familiar and easy-to-use experience for anyone moving to Linux.
@@ -274,7 +288,7 @@ Press F12 to enter the boot menu when you start your computer. Select the USB dr
 For detailed instructions, please visit [$TARGET_BUSINESS_NAME Document](https://docs.anduinos.com/Install/System-Requirements.html).
 EOF
 
-    pushd $SCRIPT_DIR/image
+    pushd $BUILD_DIR/image
     print_ok "Creating EFI boot image on /isolinux/efiboot.img..."
     (
         cd isolinux && \
@@ -311,7 +325,7 @@ EOF
     sudo /bin/bash -c "(find . -type f -print0 | xargs -0 md5sum | grep -v -e 'md5sum.txt' -e 'bios.img' -e 'efiboot.img' > md5sum.txt)"
     judge "Create md5sum.txt"
 
-    print_ok "Creating iso image on $SCRIPT_DIR/$TARGET_NAME.iso..."
+    print_ok "Creating iso image on $BUILD_DIR/$TARGET_NAME.iso..."
     sudo xorriso \
         -as mkisofs \
         -iso-level 3 \
@@ -328,7 +342,7 @@ EOF
             -e EFI/efiboot.img \
             -no-emul-boot \
             -append_partition 2 0xef isolinux/efiboot.img \
-        -output "$SCRIPT_DIR/$TARGET_NAME.iso" \
+        -output "$BUILD_DIR/$TARGET_NAME.iso" \
         -m "isolinux/efiboot.img" \
         -m "isolinux/bios.img" \
         -graft-points \
@@ -339,14 +353,14 @@ EOF
 
     judge "Create iso image"
 
-    print_ok "Moving iso image to $SCRIPT_DIR/dist/$TARGET_BUSINESS_NAME-$TARGET_BUILD_VERSION-$LANG_MODE-$DATE.iso..."
-    mkdir -p $SCRIPT_DIR/dist
-    mv $SCRIPT_DIR/$TARGET_NAME.iso $SCRIPT_DIR/dist/$TARGET_BUSINESS_NAME-$TARGET_BUILD_VERSION-$LANG_MODE-$DATE.iso
+    print_ok "Moving iso image to $BUILD_DIR/dist/$TARGET_BUSINESS_NAME-$TARGET_BUILD_VERSION-$LANG_MODE-$DATE.iso..."
+    mkdir -p $BUILD_DIR/dist
+    mv $BUILD_DIR/$TARGET_NAME.iso $BUILD_DIR/dist/$TARGET_BUSINESS_NAME-$TARGET_BUILD_VERSION-$LANG_MODE-$DATE.iso
     judge "Move iso image"
 
     print_ok "Generating sha256 checksum..."
-    HASH=`sha256sum $SCRIPT_DIR/dist/$TARGET_BUSINESS_NAME-$TARGET_BUILD_VERSION-$LANG_MODE-$DATE.iso | cut -d ' ' -f 1`
-    echo "SHA256: $HASH" > $SCRIPT_DIR/dist/$TARGET_BUSINESS_NAME-$TARGET_BUILD_VERSION-$LANG_MODE-$DATE.sha256
+    HASH=`sha256sum $BUILD_DIR/dist/$TARGET_BUSINESS_NAME-$TARGET_BUILD_VERSION-$LANG_MODE-$DATE.iso | cut -d ' ' -f 1`
+    echo "SHA256: $HASH" > $BUILD_DIR/dist/$TARGET_BUSINESS_NAME-$TARGET_BUILD_VERSION-$LANG_MODE-$DATE.sha256
     judge "Generate sha256 checksum"
 
     popd
@@ -355,10 +369,13 @@ EOF
 function umount_on_exit() {
     sleep 2
     print_ok "Umount before exit..."
-    sudo umount new_building_os/sys || sudo umount -lf new_building_os/sys || true
-    sudo umount new_building_os/proc || sudo umount -lf new_building_os/proc || true
-    sudo umount new_building_os/dev || sudo umount -lf new_building_os/dev || true
-    sudo umount new_building_os/run || sudo umount -lf new_building_os/run || true
+    # Kill any processes that might be using the mounts
+    sudo fuser -k $BUILD_DIR/new_building_os/dev 2>/dev/null || true
+    sleep 1
+    sudo umount $BUILD_DIR/new_building_os/sys || sudo umount -lf $BUILD_DIR/new_building_os/sys || true
+    sudo umount $BUILD_DIR/new_building_os/proc || sudo umount -lf $BUILD_DIR/new_building_os/proc || true
+    sudo umount $BUILD_DIR/new_building_os/dev || sudo umount -lf $BUILD_DIR/new_building_os/dev || true
+    sudo umount $BUILD_DIR/new_building_os/run || sudo umount -lf $BUILD_DIR/new_building_os/run || true
     judge "Umount before exit"
 }
 
